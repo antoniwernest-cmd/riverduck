@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Riverduck – Simple Drag & Drop</title>
+<style>
+  body{
+    font-family:"Century Gothic", Arial, sans-serif;
+    max-width:1200px;
+    margin:0 auto;
+    padding:20px;
+  }
+  h1{ text-align:center; margin-bottom:8px; }
+  .sub{ text-align:center; color:#555; margin-top:0; }
+
+  .field-row{ margin:16px 0; }
+  label{ display:block; font-weight:bold; margin-bottom:6px; }
+  input[type="text"], select{
+    width:100%;
+    padding:10px;
+    box-sizing:border-box;
+    font-family:"Century Gothic", Arial, sans-serif;
+  }
+
+  .date-row{ display:flex; gap:10px; }
+  .date-row select{ flex:1; }
+
+  .layout{
+    display:flex;
+    gap:22px;
+    align-items:flex-start;
+    margin-top:10px;
+  }
+  .col{ flex:1; min-width:280px; }
+  .col.wide{ flex:1.35; }
+
+  .panel-title{ font-weight:bold; margin:8px 0; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .remaining{
+    font-weight:bold;
+    color:#333;
+    background:#efefef;
+    border-radius:999px;
+    padding:6px 10px;
+    white-space:nowrap;
+    font-size:0.95rem;
+  }
+
+  .bank{
+    border:1px solid #ccc;
+    border-radius:10px;
+    background:#f8f8f8;
+    padding:10px;
+    min-height:320px;
+    max-height:720px;
+    overflow:auto;
+  }
+  .bank.over{ outline:2px dashed #1b77c5; outline-offset:4px; }
+
+  .sentences{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    max-height:720px;
+    overflow:auto;
+  }
+
+  .drop-zone{
+    border:2px dashed #888;
+    border-radius:10px;
+    padding:10px;
+    background:#fff;
+  }
+  .drop-zone.over{ background:#e6f4ff; border-color:#1b77c5; }
+
+  .slot{
+    display:inline-block;
+    min-width:120px;
+    min-height:30px;
+    border:1px solid #bbb;
+    border-radius:8px;
+    padding:6px 8px;
+    background:#fff;
+    vertical-align:middle;
+    margin:0 6px;
+  }
+
+  .tile{
+    border:1px solid #888;
+    border-radius:10px;
+    padding:10px;
+    background:#f2f2f2;
+    margin:8px 0;
+    cursor:grab;
+    user-select:none;
+  }
+  .tile:active{ cursor:grabbing; }
+
+  .pager{
+    display:flex;
+    justify-content:center;
+    gap:12px;
+    align-items:center;
+    margin-bottom:10px;
+    flex-wrap:wrap;
+  }
+  .pager button{
+    padding:8px 12px;
+    font-family:"Century Gothic", Arial, sans-serif;
+    cursor:pointer;
+  }
+  .pager span{ font-weight:bold; }
+
+  .controls{
+    margin-top:14px;
+    display:flex;
+    gap:10px;
+    justify-content:center;
+    flex-wrap:wrap;
+  }
+  .controls button{
+    padding:10px 14px;
+    font-family:"Century Gothic", Arial, sans-serif;
+    cursor:pointer;
+  }
+
+  .note{
+    text-align:center;
+    color:#555;
+    font-size:0.9rem;
+    margin-top:10px;
+  }
+</style>
+</head>
+<body>
+
+<h1>Riverduck – Simple R-Controlled & Blends</h1>
+<p class="sub">Drag a SnowBall word into the blank. You can drag it back out.</p>
+
+<form name="riverduck" method="POST" netlify>
+  <input type="hidden" name="form-name" value="riverduck">
+  <input type="hidden" name="activity-code" value="RIVERDUCK-RC-BLENDS-40-SIMPLE">
+  <input type="hidden" name="student-score" id="student-score">
+  <input type="hidden" name="correct-count" id="correct-count">
+  <input type="hidden" name="incorrect-count" id="incorrect-count">
+  <input type="hidden" name="attempted-count" id="attempted-count">
+
+  <div class="field-row">
+    <label>Student ID</label>
+    <input type="text" name="student-id" required>
+  </div>
+
+  <div class="field-row">
+    <label>Date</label>
+    <div class="date-row">
+      <select name="month" required>
+        <option value="">Month</option>
+        <option>January</option><option>February</option><option>March</option>
+        <option>April</option><option>May</option><option>June</option>
+        <option>July</option><option>August</option><option>September</option>
+        <option>October</option><option>November</option><option>December</option>
+      </select>
+      <select name="day" id="day" required>
+        <option value="">Day</option>
+      </select>
+      <select name="year" required>
+        <option value="">Year</option>
+        <option>2024</option><option>2025</option><option>2026</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="col">
+      <div class="panel-title">
+        <span>SnowBall Words (this page only)</span>
+        <span id="remaining" class="remaining">Remaining: 0</span>
+      </div>
+      <div id="bank" class="bank"></div>
+
+      <div class="controls">
+        <button type="button" id="reset">Reset Page</button>
+      </div>
+    </div>
+
+    <div class="col wide">
+      <div class="pager">
+        <button type="button" id="prev">Previous</button>
+        <span id="pageLabel">Set 1 of 4 (1–12)</span>
+        <button type="button" id="next">Next</button>
+      </div>
+
+      <div class="panel-title">
+        <span>SleighBell Sentences</span>
+      </div>
+      <div id="sentences" class="sentences"></div>
+
+      <div class="controls">
+        <button type="submit">Submit</button>
+      </div>
+
+      <div class="note">
+        You may submit without finishing.<br>
+        Score = correct ÷ (correct + incorrect). Blanks do not count.
+      </div>
+    </div>
+  </div>
+</form>
+
+<script>
+  // Days dropdown
+  const daySel = document.getElementById("day");
+  for(let d=1; d<=31; d++){
+    const opt = document.createElement("option");
+    opt.value = String(d);
+    opt.textContent = String(d);
+    daySel.appendChild(opt);
+  }
+
+  // Simple sentences (40)
+  const items = [
+    { full:"The star is bright.", answer:"star" },
+    { full:"The smart dog is looking for a bone.", answer:"smart" },
+    { full:"The cow is in the barn.", answer:"barn" },
+    { full:"My neck is warm with a scarf.", answer:"scarf" },
+    { full:"The clerk stands at the desk.", answer:"clerk" },
+    { full:"We start the game now.", answer:"start" },
+    { full:"The shark swims in the sea.", answer:"shark" },
+    { full:"The farmer works at the farm.", answer:"farmer" },
+    { full:"The forest has many trees.", answer:"forest" },
+    { full:"I am first in the line.", answer:"first" },
+    { full:"We walk to the big church.", answer:"church" },
+    { full:"The nurse brings a bandage.", answer:"nurse" },
+
+    { full:"The storm has loud wind.", answer:"storm" },
+    { full:"The cart is full of boxes.", answer:"cart" },
+    { full:"She looks at the math chart.", answer:"chart" },
+    { full:"The toy car turned around.", answer:"turned" },
+    { full:"His shirt is bright red.", answer:"shirt" },
+    { full:"The horse runs in the field.", answer:"horse" },
+    { full:"We play at the park.", answer:"park" },
+    { full:"The apple slice is crisp.", answer:"crisp" },
+    { full:"It is dark in the morning.", answer:"morning" },
+    { full:"We eat corn at lunch.", answer:"corn" },
+    { full:"One spark came from the fire.", answer:"spark" },
+    { full:"The line is short now.", answer:"short" },
+
+    { full:"Turn left at the corner.", answer:"corner" },
+    { full:"We watch the surf on the waves.", answer:"surf" },
+    { full:"The scarf has black stripes.", answer:"stripes" },
+    { full:"The train roared past us.", answer:"roared" },
+    { full:"The boat is in the harbour.", answer:"harbour" },
+    { full:"Use the flashlight in the dark.", answer:"flashlight" },
+    { full:"The skater glides on the ice.", answer:"skater" },
+    { full:"She finds a shell in the sand.", answer:"shell" },
+    { full:"Dark clouds mean a stormy day.", answer:"stormy" },
+    { full:"The tractor is by the barn.", answer:"tractor" },
+    { full:"He eats with a fork.", answer:"fork" },
+    { full:"We sit on the carpet to read.", answer:"carpet" },
+
+    { full:"The knife has a sharp edge.", answer:"sharp" },
+    { full:"Use a marker to draw a line.", answer:"marker" },
+    { full:"The squirrel runs up the tree.", answer:"squirrel" },
+    { full:"We cross at the street corner.", answer:"street" }
+  ];
+
+  const emojiMap = {
+    star:"⭐", smart:"🧠", barn:"🐄", scarf:"🧣", clerk:"🧑‍💼", start:"▶️",
+    shark:"🦈", farmer:"👨‍🌾", forest:"🌲", first:"🥇", church:"⛪", nurse:"🧑‍⚕️",
+    storm:"🌩️", cart:"🛒", chart:"📈", turned:"🔄", shirt:"👕", horse:"🐎",
+    park:"🌳", crisp:"❄️", morning:"🌅", corn:"🌽", spark:"✨", short:"↔️",
+    corner:"📐", surf:"🏄‍♂️", stripes:"🦓", roared:"🦁", harbour:"⚓",
+    flashlight:"🔦", skater:"⛸️", shell:"🐚", stormy:"🌧️", tractor:"🚜",
+    fork:"🍴", carpet:"🧶", sharp:"🗡️", marker:"🖊️", squirrel:"🐿️", street:"🛣️"
+  };
+  const getEmoji = (w) => emojiMap[w] || "❄️";
+
+  const bankEl = document.getElementById("bank");
+  const sentencesEl = document.getElementById("sentences");
+  const pageLabel = document.getElementById("pageLabel");
+  const remainingEl = document.getElementById("remaining");
+
+  let currentPage = 0; // 0..3
+  const maxPage = 3;
+  let dragged = null;
+
+  function isInSlot(tile){
+    return tile && tile.parentElement && tile.parentElement.classList.contains("slot");
+  }
+
+  function makeTile(word, page){
+    const t = document.createElement("div");
+    t.className = "tile";
+    t.draggable = true;
+    t.dataset.word = word;
+    t.dataset.page = String(page);
+    t.textContent = `${getEmoji(word)} ${word}`;
+
+    t.addEventListener("dragstart", (e) => {
+      dragged = t;
+      e.dataTransfer.setData("text/plain", word);
+    });
+    t.addEventListener("dragend", () => dragged = null);
+
+    return t;
+  }
+
+  // Build zones for all questions (we show/hide by page)
+  const zones = [];
+  function buildAllSentences(){
+    sentencesEl.innerHTML = "";
+    zones.length = 0;
+
+    items.forEach((it, idx) => {
+      const qNum = idx + 1;
+      const page = Math.floor(idx / 12);
+
+      const z = document.createElement("div");
+      z.className = "drop-zone";
+      z.dataset.q = String(qNum);
+      z.dataset.page = String(page);
+      z.dataset.correct = it.answer;
+      z.dataset.choice = ""; // student's chosen word
+
+      const re = new RegExp("\\b" + it.answer + "\\b");
+      const m = re.exec(it.full);
+
+      const line = document.createElement("div");
+
+      if(m){
+        const before = it.full.slice(0, m.index);
+        const after = it.full.slice(m.index + it.answer.length);
+
+        line.append(`${qNum}. ${before}`);
+
+        const slot = document.createElement("span");
+        slot.className = "slot";
+        z._slot = slot;
+        line.append(slot);
+
+        line.append(after);
+      } else {
+        line.textContent = `${qNum}. ${it.full}`;
+      }
+
+      z.dataset.blank = it.full.replace(re, "__________");
+
+      // drop handlers
+      z.addEventListener("dragover", (e) => {
+        if(!dragged) return;
+        e.preventDefault();
+        z.classList.add("over");
+      });
+      z.addEventListener("dragleave", () => z.classList.remove("over"));
+      z.addEventListener("drop", (e) => {
+        if(!dragged) return;
+        e.preventDefault();
+        z.classList.remove("over");
+
+        // If slot already has a tile, return it to bank
+        const existing = z._slot.querySelector(".tile");
+        if(existing){
+          bankEl.appendChild(existing);
+        }
+
+        // Remove dragged from any other zone
+        zones.forEach(other => {
+          if(other !== z && other.dataset.choice === dragged.dataset.word){
+            other.dataset.choice = "";
+            other._slot.innerHTML = "";
+          }
+        });
+
+        z._slot.innerHTML = "";
+        z._slot.appendChild(dragged);
+        z.dataset.choice = dragged.dataset.word;
+
+        renderBankForPage(currentPage);
+      });
+
+      z.appendChild(line);
+      sentencesEl.appendChild(z);
+      zones.push(z);
+    });
+  }
+
+  // Bank acts as drop zone so kids can drag back out
+  bankEl.addEventListener("dragover", (e) => {
+    if(!dragged) return;
+    e.preventDefault();
+    bankEl.classList.add("over");
+  });
+  bankEl.addEventListener("dragleave", () => bankEl.classList.remove("over"));
+  bankEl.addEventListener("drop", (e) => {
+    if(!dragged) return;
+    e.preventDefault();
+    bankEl.classList.remove("over");
+
+    // Clear from any zone
+    zones.forEach(z => {
+      if(z.dataset.choice === dragged.dataset.word){
+        z.dataset.choice = "";
+        z._slot.innerHTML = "";
+      }
+    });
+
+    bankEl.appendChild(dragged);
+    renderBankForPage(currentPage);
+  });
+
+  // Create all tiles once
+  const tiles = items.map((it, idx) => {
+    const page = Math.floor(idx / 12);
+    return makeTile(it.answer, page);
+  });
+
+  function renderBankForPage(page){
+    bankEl.innerHTML = "";
+
+    const pageTiles = tiles
+      .filter(t => parseInt(t.dataset.page, 10) === page)
+      .filter(t => !isInSlot(t))
+      .sort((a,b) => a.dataset.word.localeCompare(b.dataset.word));
+
+    pageTiles.forEach(t => bankEl.appendChild(t));
+
+    // ✅ Remaining counter
+    remainingEl.textContent = `Remaining: ${pageTiles.length}`;
+  }
+
+  function showPage(page){
+    currentPage = page;
+
+    zones.forEach(z => {
+      z.style.display = (parseInt(z.dataset.page,10) === currentPage) ? "block" : "none";
+    });
+
+    const start = currentPage * 12 + 1;
+    const end = Math.min(start + 11, 40);
+    pageLabel.textContent = `Set ${currentPage + 1} of 4 (${start}–${end})`;
+
+    document.getElementById("prev").disabled = (currentPage === 0);
+    document.getElementById("next").disabled = (currentPage === maxPage);
+
+    renderBankForPage(currentPage);
+  }
+
+  document.getElementById("prev").addEventListener("click", () => {
+    if(currentPage > 0) showPage(currentPage - 1);
+  });
+  document.getElementById("next").addEventListener("click", () => {
+    if(currentPage < maxPage) showPage(currentPage + 1);
+  });
+
+  document.getElementById("reset").addEventListener("click", () => {
+    zones.forEach(z => {
+      if(parseInt(z.dataset.page,10) === currentPage && z.dataset.choice){
+        z.dataset.choice = "";
+        z._slot.innerHTML = "";
+      }
+    });
+    renderBankForPage(currentPage);
+  });
+
+  // Netlify submission: blanks ignored, score = correct/(correct+incorrect)
+  const form = document.querySelector("form[name='riverduck']");
+  form.addEventListener("submit", () => {
+    document.querySelectorAll(".q-hidden").forEach(el => el.remove());
+
+    let correctCount = 0;
+    let incorrectCount = 0;
+
+    zones.forEach((z, idx) => {
+      const q = idx + 1;
+      const choice = z.dataset.choice || "";
+      const correct = z.dataset.correct;
+      const attempted = choice !== "";
+      const right = attempted && (choice === correct);
+
+      if(attempted){
+        if(right) correctCount++;
+        else incorrectCount++;
+      }
+
+      const fields = [
+        ["sentence", z.dataset.blank],
+        ["answer", choice],
+        ["attempted", attempted ? "1" : "0"],
+        ["correct", right ? "1" : "0"]
+      ];
+
+      fields.forEach(([k,v]) => {
+        const h = document.createElement("input");
+        h.type = "hidden";
+        h.classList.add("q-hidden");
+        h.name = `q${q}-${k}`;
+        h.value = v;
+        form.appendChild(h);
+      });
+    });
+
+    const attemptedCount = correctCount + incorrectCount;
+    const score = attemptedCount === 0 ? 0 : (correctCount / attemptedCount);
+
+    document.getElementById("student-score").value = score.toFixed(3);
+    document.getElementById("correct-count").value = String(correctCount);
+    document.getElementById("incorrect-count").value = String(incorrectCount);
+    document.getElementById("attempted-count").value = String(attemptedCount);
+  });
+
+  // Init
+  buildAllSentences();
+  showPage(0);
+</script>
+
+</body>
+</html>
